@@ -10,7 +10,7 @@ import android.util.Log
 
 /**
  * Rings the alarm when Instagram or X shows a notification from one of the watched Chennai
- * theatres about Doomsday or booking. Nothing is scraped and no login is used: the person follows
+ * theatres about Doomsday or Avengers. Nothing is scraped and no login is used: the person follows
  * the theatres in their own Instagram / X app with the bell on, and this only reads those
  * notifications on the phone. Nothing leaves the phone.
  */
@@ -43,13 +43,8 @@ object SocialWatch {
     private val instagramApps = setOf("com.instagram.android", "com.instagram.lite")
     private val xApps = setOf("com.twitter.android", "com.twitter.android.lite")
 
-    /** Doomsday or booking words, English and Tamil. */
-    private val topicWords = listOf(
-        "doomsday", "avenger", "marvel", "drdoom", "doctordoom",
-        "booking", "booknow", "bookyour", "reservation", "ticket", "advance", "presale",
-        "fdfs", "firstday", "firstshow", "1201", "12am", "midnight", "showtime", "showtiming",
-        "டூம்ஸ்டே", "அவெஞ்சர்", "புக்கிங்", "டிக்கெட்", "முன்பதிவு",
-    )
+    /** Doomsday / Avengers words only, English and Tamil ("doom" also covers "Doom is coming"). */
+    private val topicWords = listOf("doom", "avenger", "டூம்", "அவெஞ்சர்")
 
     /** Instagram often says only "x just posted a photo" with no caption. */
     private val captionlessPost = listOf("posted", "shared", "story", "reel", "live", "post")

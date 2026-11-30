@@ -194,7 +194,7 @@ fun requiredSteps(ctx: Context): List<SetupStep> {
     val socialOk = SocialWatch.hasAccess(ctx)
     steps += SetupStep(
         "social", "Ring for theatre posts on Instagram and X",
-        "Rings the alarm when Devi, Kamala, Rohini, Vettri, Rakki, Varadaraja, Vetrivel or GK Cinemas post about Doomsday or booking. " +
+        "Rings the alarm when Devi, Kamala, Rohini, Vettri, Rakki, Varadaraja, Vetrivel or GK Cinemas post about Doomsday or Avengers. " +
             "Turn on notification access for Doomsday Alert. Then, in Instagram and X, follow these theatres and turn their bell ON. " +
             "If the switch is greyed out: App info → ⋮ (top right) → Allow restricted settings, then try again.",
         "Open notification access", socialOk || p.getBoolean("socialSkipped", false),
