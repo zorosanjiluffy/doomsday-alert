@@ -191,6 +191,14 @@ fun requiredSteps(ctx: Context): List<SetupStep> {
             "Open setting and turn it on", Alarm.canFullScreen(ctx),
         )
     }
+    val socialOk = SocialWatch.hasAccess(ctx)
+    steps += SetupStep(
+        "social", "Ring for theatre posts on Instagram and X",
+        "Rings the alarm when Devi, Kamala, Rohini, Vettri, Rakki, Varadaraja, Vetrivel or GK Cinemas post about Doomsday or booking. " +
+            "Turn on notification access for Doomsday Alert. Then, in Instagram and X, follow these theatres and turn their bell ON. " +
+            "If the switch is greyed out: App info → ⋮ (top right) → Allow restricted settings, then try again.",
+        "Open notification access", socialOk || p.getBoolean("socialSkipped", false),
+    )
     val guide = brandGuide()
     if (guide != null) {
         if (guide.autostart) {
@@ -348,6 +356,22 @@ fun SetupScreen(steps: List<SetupStep>, review: Boolean = false, onClose: () -> 
                 prefs.edit().putBoolean("lockDone", true).apply()
                 onChanged()
             }
+            "social" -> {
+                prefs.edit().putBoolean("socialOpened", true).apply()
+                opened++
+                val me = ComponentName(ctx, SocialWatchService::class.java).flattenToString()
+                startFirst(
+                    ctx,
+                    listOfNotNull(
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, me)
+                        } else null,
+                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                        appInfo(ctx.packageName),
+                    ),
+                )
+            }
         }
     }
 
@@ -438,6 +462,17 @@ fun SetupScreen(steps: List<SetupStep>, review: Boolean = false, onClose: () -> 
                         Spacer(Modifier.height(10.dp))
                         BigButton(confirm, Green) {
                             prefs.edit().putBoolean("${s.key}Done", true).apply()
+                            onChanged()
+                        }
+                    }
+                    if (s.key == "social" && !SocialWatch.hasAccess(ctx)) {
+                        if (wasOpened("social")) {
+                            Spacer(Modifier.height(10.dp))
+                            BigButton("Switch greyed out? Open App info", Amber) { startFirst(ctx, listOf(appInfo(ctx.packageName))) }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        BigButton("Skip: no Instagram or X on this phone", Muted) {
+                            prefs.edit().putBoolean("socialSkipped", true).apply()
                             onChanged()
                         }
                     }

@@ -68,6 +68,16 @@
                 android:value="Keeps a user-requested ticket alarm armed so it can ring the moment tickets open" />
         </service>
 
+        <service
+            android:name=".SocialWatchService"
+            android:exported="true"
+            android:label="Doomsday Alert: theatre posts"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".PollReceiver"
             android:exported="false" />
