@@ -407,7 +407,19 @@ async function notify(n) {
 
 // ---------- describing changes ----------
 
+// District's screen format for these is "MS INFINITY VISION" or "MS INFINITY VISION 3D".
+const isInfinity = (s) => /infinity\s*vision/i.test(`${s.format || ''} ${s.screen || ''}`);
+
+// Infinity Vision shows get their own block at the top; other formats aren't mentioned.
 function describeShows(shows) {
+  const infinity = shows.filter(isInfinity);
+  if (!infinity.length) return listShows(shows);
+  const others = shows.filter((s) => !isInfinity(s));
+  const top = `♾️ INFINITY VISION\n${listShows(infinity)}`;
+  return others.length ? `${top}\n\nOther shows\n${listShows(others)}` : top;
+}
+
+function listShows(shows) {
   const byDate = new Map();
   for (const s of [...shows].sort((a, b) => (a.timeISO || '').localeCompare(b.timeISO || ''))) {
     if (!byDate.has(s.date)) byDate.set(s.date, new Map());
@@ -480,13 +492,13 @@ function startRepeats({ series, title, message, click, repeats, everySeconds, wh
   repeatTimer = setTimeout(tick, everySeconds * 1000);
 }
 
-async function firstDayAlert(shows, { test = false } = {}) {
+async function firstDayAlert(shows, { test = false, alsoInfinity = [] } = {}) {
   const fd = config.firstDay;
   const early = [...shows].sort((a, b) => (showHour(a) ?? 99) - (showHour(b) ?? 99) || (a.time || '').localeCompare(b.time || ''));
   const s0 = early[0];
   const cinemas = new Set(early.map((s) => s.cinema));
-  const title = `${test ? 'TEST: ' : ''}🔥 FIRST DAY ${prettyDate(s0.date)} ${s0.time} show open! ${shortCinema(s0.cinema)}${cinemas.size > 1 ? ` +${cinemas.size - 1} more` : ''}`;
-  const message = `${test ? 'This is a drill.\n' : ''}${describeShows(early)}\nBook NOW before it sells out!`;
+  const title = `${test ? 'TEST: ' : ''}🔥 FIRST DAY ${prettyDate(s0.date)} ${s0.time}${isInfinity(s0) ? ' INFINITY VISION' : ''} show open! ${shortCinema(s0.cinema)}${cinemas.size > 1 ? ` +${cinemas.size - 1} more` : ''}`;
+  const message = `${test ? 'This is a drill.\n' : ''}${describeShows(early)}${alsoInfinity.length ? `\n\nAlso new in INFINITY VISION\n${listShows(alsoInfinity)}` : ''}\nBook NOW before it sells out!`;
   const click = pageUrl(s0.formatId, s0.date);
   // Every reminder carries the same series id: a phone that has opened the app stops ringing for it.
   const series = `fd-${Date.now()}`;
@@ -569,8 +581,8 @@ async function check() {
     });
   } else if (newShows.some(isFirstDayShow)) {
     // The 12:01 AM / 6 AM first-day shows: alarm, WhatsApp, and keep repeating.
-    await firstDayAlert(newShows.filter(isFirstDayShow));
     const rest = newShows.filter((s) => !isFirstDayShow(s));
+    await firstDayAlert(newShows.filter(isFirstDayShow), { alsoInfinity: rest.filter(isInfinity) });
     if (rest.length) log(`(also ${rest.length} other new shows, listed as NEW in the app)`);
   } else if (newShows.length || newDates.length || newFormats.length) {
     // ALARM for anything new at all: every new show, screen, theatre, date or language.
@@ -598,11 +610,17 @@ async function check() {
         ? `🚨 New ${newShows[0].lang} show: ${shortCinema(newShows[0].cinema)} ${newShows[0].time}!`
         : `🚨 ${newShows.length} new ${langsOf(newShows)} shows (${cinemas.size} theatre${cinemas.size > 1 ? 's' : ''})!`;
     }
+    const infinity = newShows.filter(isInfinity).sort((a, b) => (a.timeISO || '').localeCompare(b.timeISO || ''));
+    if (infinity.length) {
+      const i0 = infinity[0];
+      const cinemas = new Set(infinity.map((s) => s.cinemaId)).size;
+      title = `♾️ INFINITY VISION ${langsOf(infinity)} open! ${shortCinema(i0.cinema)}${cinemas > 1 ? ` +${cinemas - 1} more` : ` ${prettyDate(i0.date)} ${i0.time}`}`;
+    }
     const parts = [];
     if (newFormats.length) parts.push(`New language: ${newFormats.map((f) => f.language).join(', ')}`);
     if (newDates.length) parts.push(`New dates: ${newDates.map(prettyDate).join(' · ')}`);
     if (newShows.length) parts.push(describeShows(newShows));
-    const first = theatres[0] || screens[0] || newShows[0];
+    const first = infinity[0] || theatres[0] || screens[0] || newShows[0];
     await notify({
       kind: 'alarm',
       title,
