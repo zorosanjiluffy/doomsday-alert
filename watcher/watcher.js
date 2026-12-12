@@ -410,7 +410,12 @@ async function notify(n) {
 // District's screen format for these is "MS INFINITY VISION" or "MS INFINITY VISION 3D".
 const isInfinity = (s) => /infinity\s*vision/i.test(`${s.format || ''} ${s.screen || ''}`);
 
-// Infinity Vision shows get their own block at the top; other formats aren't mentioned.
+// What people see: "Infinity Vision 3D", "Infinity Vision", "3D", "2D".
+const formatLabel = (s) =>
+  isInfinity(s) ? `Infinity Vision${/3d/i.test(s.format || '') ? ' 3D' : ''}` : (s.format || '').trim();
+const formatsOf = (shows) => [...new Set(shows.map(formatLabel).filter(Boolean))].join(' + ');
+
+// Infinity Vision shows get their own block at the top; every line names its format.
 function describeShows(shows) {
   const infinity = shows.filter(isInfinity);
   if (!infinity.length) return listShows(shows);
@@ -424,7 +429,7 @@ function listShows(shows) {
   for (const s of [...shows].sort((a, b) => (a.timeISO || '').localeCompare(b.timeISO || ''))) {
     if (!byDate.has(s.date)) byDate.set(s.date, new Map());
     const byCinema = byDate.get(s.date);
-    const k = `${s.cinema}|${s.lang}`;
+    const k = `${s.cinema}|${s.lang}|${formatLabel(s)}`;
     if (!byCinema.has(k)) byCinema.set(k, []);
     byCinema.get(k).push(s);
   }
@@ -434,7 +439,7 @@ function listShows(shows) {
     for (const list of byCinema.values()) {
       const s0 = list[0];
       const times = list.map((s) => s.time).join(', ');
-      lines.push(`• ${shortCinema(s0.cinema)} · ${s0.lang}: ${times}`);
+      lines.push(`• ${shortCinema(s0.cinema)} · ${s0.lang}${formatLabel(s0) ? ` ${formatLabel(s0)}` : ''}: ${times}`);
     }
   }
   return lines.join('\n');
@@ -497,7 +502,7 @@ async function firstDayAlert(shows, { test = false, alsoInfinity = [] } = {}) {
   const early = [...shows].sort((a, b) => (showHour(a) ?? 99) - (showHour(b) ?? 99) || (a.time || '').localeCompare(b.time || ''));
   const s0 = early[0];
   const cinemas = new Set(early.map((s) => s.cinema));
-  const title = `${test ? 'TEST: ' : ''}🔥 FIRST DAY ${prettyDate(s0.date)} ${s0.time}${isInfinity(s0) ? ' INFINITY VISION' : ''} show open! ${shortCinema(s0.cinema)}${cinemas.size > 1 ? ` +${cinemas.size - 1} more` : ''}`;
+  const title = `${test ? 'TEST: ' : ''}🔥 FIRST DAY ${prettyDate(s0.date)} ${s0.time}${formatLabel(s0) ? ` ${formatLabel(s0).toUpperCase()}` : ''} show open! ${shortCinema(s0.cinema)}${cinemas.size > 1 ? ` +${cinemas.size - 1} more` : ''}`;
   const message = `${test ? 'This is a drill.\n' : ''}${describeShows(early)}${alsoInfinity.length ? `\n\nAlso new in INFINITY VISION\n${listShows(alsoInfinity)}` : ''}\nBook NOW before it sells out!`;
   const click = pageUrl(s0.formatId, s0.date);
   // Every reminder carries the same series id: a phone that has opened the app stops ringing for it.
@@ -589,7 +594,7 @@ async function check() {
     const uniq = (arr, key) => [...new Map(arr.map((s) => [key(s), s])).values()];
     const theatres = uniq(newTheatreShows, clKey);
     const screens = uniq(newScreenShows, scrKey);
-    const langsOf = (arr) => [...new Set(arr.map((s) => s.lang))].join(' + ');
+    const langsOf = (arr) => [[...new Set(arr.map((s) => s.lang))].join(' + '), formatsOf(arr)].filter(Boolean).join(' ');
     let title;
     if (theatres.length) {
       const cinemaCount = new Set(theatres.map((s) => s.cinemaId)).size;
@@ -598,7 +603,7 @@ async function check() {
         : `🚨 ${cinemaCount} more theatres opened ${langsOf(theatres)} tickets!`;
     } else if (screens.length) {
       title = screens.length === 1
-        ? `🚨 New ${screens[0].lang} screen at ${shortCinema(screens[0].cinema)}${screens[0].audi ? ` (${screens[0].audi})` : ''}!`
+        ? `🚨 New ${langsOf(screens)} screen at ${shortCinema(screens[0].cinema)}${screens[0].audi ? ` (${screens[0].audi})` : ''}!`
         : `🚨 ${screens.length} new screens opened for ${langsOf(screens)}!`;
     } else if (newDates.length) {
       title = `🚨 Booking opened for ${newDates.map(prettyDate).join(', ')}!`;
@@ -607,14 +612,14 @@ async function check() {
     } else {
       const cinemas = new Set(newShows.map((s) => s.cinema));
       title = newShows.length === 1
-        ? `🚨 New ${newShows[0].lang} show: ${shortCinema(newShows[0].cinema)} ${newShows[0].time}!`
+        ? `🚨 New ${langsOf(newShows)} show: ${shortCinema(newShows[0].cinema)} ${newShows[0].time}!`
         : `🚨 ${newShows.length} new ${langsOf(newShows)} shows (${cinemas.size} theatre${cinemas.size > 1 ? 's' : ''})!`;
     }
     const infinity = newShows.filter(isInfinity).sort((a, b) => (a.timeISO || '').localeCompare(b.timeISO || ''));
     if (infinity.length) {
       const i0 = infinity[0];
       const cinemas = new Set(infinity.map((s) => s.cinemaId)).size;
-      title = `♾️ INFINITY VISION ${langsOf(infinity)} open! ${shortCinema(i0.cinema)}${cinemas > 1 ? ` +${cinemas - 1} more` : ` ${prettyDate(i0.date)} ${i0.time}`}`;
+      title = `♾️ ${infinity.every((s) => /3d/i.test(s.format || '')) ? 'INFINITY VISION 3D' : 'INFINITY VISION'} ${[...new Set(infinity.map((s) => s.lang))].join(' + ')} open! ${shortCinema(i0.cinema)}${cinemas > 1 ? ` +${cinemas - 1} more` : ` ${prettyDate(i0.date)} ${i0.time}`}`;
     }
     const parts = [];
     if (newFormats.length) parts.push(`New language: ${newFormats.map((f) => f.language).join(', ')}`);
@@ -652,7 +657,8 @@ async function check() {
         lang: x.lang,
         date: x.date,
         cinema: shortCinema(x.cinema),
-        time: x.time,
+        // The apps print this as is, so the format shows next to every time without an app update.
+        time: [x.time, isInfinity(x) ? `♾️ ${formatLabel(x)}` : formatLabel(x)].filter(Boolean).join(' · '),
         iso: x.timeISO,
         screen: x.screen,
         format: x.format,
